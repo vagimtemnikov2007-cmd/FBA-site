@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAccount } from "../../auth/account-context.js";
 
 import "./ModalWindow.css";
 
@@ -28,6 +30,10 @@ function ModalWindow({
     const [author, setAuthor] = useState("");
     const [mail, setMail] = useState("");
     const [file, setFile] = useState(initialAnimation?.file ?? null);
+    const [rejectedToken, setRejectedToken] = useState(null);
+    const { session, connectionError } = useAccount();
+    const token = session?.access_token;
+    const canSubmit = Boolean(token && token !== rejectedToken);
 
     const [isSubmitting, setIsSubmitting] =
         useState(false);
@@ -254,7 +260,7 @@ function ModalWindow({
 
 
             setSuccess(
-                "Animation submitted successfully!"
+                "Animation submitted for review."
             );
 
 
@@ -264,6 +270,7 @@ function ModalWindow({
             setFile(null);
 
         } catch (error) {
+            if (error.status === 401) setRejectedToken(token);
 
             console.error(
                 "Submit animation failed:",
@@ -529,161 +536,57 @@ async function handleReject(
 
                 {modalType === "submit" && (
                     <>
-                        <h2>
-                            Submit Animation
-                        </h2>
+                        <h2>Submit Animation</h2>
+                        {canSubmit ? (
+                            <form onSubmit={handleSubmit}>
+                                <label htmlFor="submission-name">Animation name</label>
+                                <input id="submission-name" type="text" placeholder="My animation" value={name}
+                                    disabled={isSubmitting} onChange={event => setName(event.target.value)} />
 
+                                <label htmlFor="submission-author">Author</label>
+                                <input id="submission-author" type="text" placeholder="Your name" value={author}
+                                    disabled={isSubmitting} onChange={event => setAuthor(event.target.value)} />
 
-                        <form
-                            onSubmit={
-                                handleSubmit
-                            }
-                        >
+                                <label htmlFor="submission-mail">Email</label>
+                                <input id="submission-mail" type="email" placeholder="example@mail.com" value={mail}
+                                    disabled={isSubmitting} onChange={event => setMail(event.target.value)} />
 
-                            <label>
-                                Animation name
-                            </label>
+                                <label htmlFor="submission-file">Animation JSON</label>
+                                <input id="submission-file" key={file ? "file" : "empty"} type="file"
+                                    accept=".json,application/json" disabled={isSubmitting}
+                                    onChange={event => setFile(event.target.files?.[0] ?? null)} />
+                                {file && <p className="selected-file">Selected: {file.name}</p>}
+                                {error && <p className="modal-error" role="alert">{error}</p>}
+                                {success && <p className="modal-success" role="status">{success}</p>}
 
-                            <input
-                                type="text"
-                                placeholder="My animation"
-                                value={name}
-                                disabled={
-                                    isSubmitting
-                                }
-                                onChange={(
-                                    event
-                                ) =>
-                                    setName(
-                                        event.target
-                                            .value
-                                    )
-                                }
-                            />
-
-
-                            <label>
-                                Author
-                            </label>
-
-                            <input
-                                type="text"
-                                placeholder="Your name"
-                                value={author}
-                                disabled={
-                                    isSubmitting
-                                }
-                                onChange={(
-                                    event
-                                ) =>
-                                    setAuthor(
-                                        event.target
-                                            .value
-                                    )
-                                }
-                            />
-
-
-                            <label>
-                                Email
-                            </label>
-
-                            <input
-                                type="email"
-                                placeholder="example@mail.com"
-                                value={mail}
-                                disabled={
-                                    isSubmitting
-                                }
-                                onChange={(
-                                    event
-                                ) =>
-                                    setMail(
-                                        event.target
-                                            .value
-                                    )
-                                }
-                            />
-
-
-                            <label>
-                                Animation JSON
-                            </label>
-
-                            <input
-                                key={
-                                    file
-                                        ? "file"
-                                        : "empty"
-                                }
-                                type="file"
-                                accept=".json,application/json"
-                                disabled={
-                                    isSubmitting
-                                }
-                                onChange={(
-                                    event
-                                ) => {
-                                    setFile(
-                                        event.target
-                                            .files?.[0] ||
-                                        null
-                                    );
-                                }}
-                            />
-
-
-                            {file && (
-                                <p className="selected-file">
-                                    Selected:{" "}
-                                    {file.name}
-                                </p>
-                            )}
-
-
-                            {error && (
-                                <p className="modal-error">
-                                    {error}
-                                </p>
-                            )}
-
-
-                            {success && (
-                                <p className="modal-success">
-                                    {success}
-                                </p>
-                            )}
-
-
-                            <div className="modal-buttons">
-
-                                <button
-                                    type="submit"
-                                    disabled={
-                                        isSubmitting
-                                    }
-                                >
-                                    {isSubmitting
-                                        ? "Submitting..."
-                                        : "Submit"}
-                                </button>
-
-
-                                <button
-                                    type="button"
-                                    disabled={
-                                        isSubmitting
-                                    }
-                                    onClick={
-                                        closeModal
-                                    }
-                                >
-                                    Close
-                                </button>
-
-                            </div>
-
-                        </form>
+                                <div className="modal-buttons">
+                                    <button type="submit" disabled={isSubmitting}>
+                                        {isSubmitting ? "Submitting..." : "Submit"}
+                                    </button>
+                                    <button type="button" disabled={isSubmitting} onClick={closeModal}>Close</button>
+                                </div>
+                            </form>
+                        ) : (
+                            <>
+                                {connectionError ? (
+                                    <p className="modal-error" role="alert">{connectionError}</p>
+                                ) : session === undefined ? (
+                                    <p role="status">Checking your sign-in…</p>
+                                ) : (
+                                    <>
+                                        <p>Sign in or create an account to submit an animation for review.</p>
+                                        <div className="modal-account-links">
+                                            <Link to="/account" target="_blank" rel="noopener">Sign in</Link>
+                                            <Link to="/account?mode=register" target="_blank" rel="noopener">Create an account</Link>
+                                        </div>
+                                        <p>Return to this tab after signing in.</p>
+                                    </>
+                                )}
+                                <div className="modal-buttons">
+                                    <button type="button" onClick={closeModal}>Close</button>
+                                </div>
+                            </>
+                        )}
                     </>
                 )}
 

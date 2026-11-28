@@ -1,9 +1,7 @@
-import { useEffect, useState } from "react";
-
 import "./SideBar.css";
 
 import { SORT_TYPES } from "../../service/SortAnimations";
-import { checkAdmin } from "../../service/admin.js";
+import { useAccount } from "../../auth/account-context.js";
 
 
 function SideBar({
@@ -14,32 +12,7 @@ function SideBar({
     setModalType,
 }) {
 
-    const [isAdmin, setIsAdmin] = useState(false);
-
-    // ---------------------------------
-    // CHECK ADMIN
-    // ---------------------------------
-
-    useEffect(() => {
-        async function loadAdminStatus() {
-            try {
-                const admin = await checkAdmin();
-
-                setIsAdmin(admin);
-
-            } catch (error) {
-                console.error(
-                    "Failed to check admin status:",
-                    error
-                );
-
-                setIsAdmin(false);
-            }
-        }
-
-        loadAdminStatus();
-    }, []);
-
+    const { account } = useAccount();
 
     return (
         <div className="sidebar">
@@ -75,7 +48,7 @@ function SideBar({
             </button>
 
 
-            {isAdmin && (
+            {account?.admin && (
                 <>
                     <button
                         className="add-animation-button"

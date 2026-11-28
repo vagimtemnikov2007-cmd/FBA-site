@@ -6,6 +6,8 @@ import HelpLayout from './layout/Help/HelpLayout'
 import { trackVisitor } from './service/api'
 import './App.css'
 
+const AccountPage = lazy(() => import('./pages/Account/AccountPage.jsx'))
+const AuthCallback = lazy(() => import('./pages/Account/AuthCallback.jsx'))
 const Editor = lazy(() => import('./pages/Editor/Editor.jsx'))
 
 let temporaryVisitorID;
@@ -52,6 +54,8 @@ useEffect(() => {
   return (
     <>
     <Routes>
+      <Route path='/account' element={<Suspense fallback={<p role="status">Loading account…</p>}><AccountPage /></Suspense>}/>
+      <Route path='/auth/callback' element={<Suspense fallback={<p role="status">Completing sign-in…</p>}><AuthCallback /></Suspense>}/>
       <Route path='/animations' element={<AnimationsLayout />}/>
       <Route path='/' element={<HomeLayout />}/>
       <Route path='/Help' element={<HelpLayout />}/>

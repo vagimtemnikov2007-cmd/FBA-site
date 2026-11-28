@@ -1,0 +1,118 @@
+.account-card {
+    box-sizing: border-box;
+    display: grid;
+    gap: 16px;
+    max-width: 440px;
+    margin: clamp(24px, 6vw, 64px) auto;
+    padding: clamp(20px, 5vw, 32px);
+    border: 1px solid #bed5c5;
+    border-radius: 12px;
+    background: #fff;
+    color: #18261d;
+    font-family: system-ui, sans-serif;
+}
+
+.account-card h1,
+.account-card p,
+.account-details {
+    margin: 0;
+}
+
+.account-card h1 {
+    font-size: clamp(24px, 6vw, 32px);
+}
+
+.account-card a {
+    color: #215f35;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.account-card a:hover {
+    transform: none;
+}
+
+.account-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.account-form,
+.account-form > label {
+    display: grid;
+    gap: 12px;
+}
+
+.account-form > label {
+    gap: 6px;
+    min-width: 0;
+    font-weight: 600;
+}
+
+.account-form > label input {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid #87998c;
+    border-radius: 6px;
+    padding: 9px 12px;
+    font: inherit;
+    font-weight: 400;
+}
+
+.account-form small {
+    color: #434e46;
+    font-weight: 400;
+}
+
+.account-method {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    border: 1px solid #bed5c5;
+    border-radius: 6px;
+    margin: 0;
+}
+
+.account-card button {
+    margin: 0;
+    background: #245c35;
+}
+
+.account-card button:hover {
+    background: #164326;
+}
+
+.account-card .account-secondary {
+    border: 1px solid #87998c;
+    background: white;
+    color: #18261d;
+}
+
+.account-card .account-secondary:hover {
+    background: #ecf5ee;
+}
+
+.account-card button:disabled {
+    opacity: .55;
+    cursor: wait;
+}
+
+.account-card .account-error {
+    color: #9c1e20;
+}
+
+.account-details dt {
+    font-weight: 600;
+}
+
+.account-details dd {
+    margin: 4px 0 12px;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+    .account-card {
+        margin-inline: 16px;
+    }
+}

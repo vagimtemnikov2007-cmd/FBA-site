@@ -61,6 +61,24 @@
     opacity: 0.6;
 }
 
+.modal-account-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin: 12px 3px;
+}
+
+.modal-account-links a {
+    color: #245c35;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.modal-account-links a:hover {
+    transform: none;
+}
+
 .modal-error {
     margin: 0;
 
