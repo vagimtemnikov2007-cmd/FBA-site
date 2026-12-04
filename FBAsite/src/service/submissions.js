@@ -1,5 +1,9 @@
 import { accountRequest, getAuthClient } from "./accounts.js";
 
+export function getMySubmissions(token, page, signal) {
+    return accountRequest(`/submissions/mine?page=${page}`, { token, signal });
+}
+
 export async function submitAnimation({ name, author, mail, file }) {
     const { client } = await getAuthClient();
     const { data, error } = await client.auth.getSession();

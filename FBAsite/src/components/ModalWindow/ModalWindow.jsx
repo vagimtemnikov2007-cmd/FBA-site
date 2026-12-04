@@ -31,9 +31,10 @@ function ModalWindow({
     const [mail, setMail] = useState("");
     const [file, setFile] = useState(initialAnimation?.file ?? null);
     const [rejectedToken, setRejectedToken] = useState(null);
-    const { session, connectionError } = useAccount();
+    const { account, session, connectionError, profileError } = useAccount();
     const token = session?.access_token;
-    const canSubmit = Boolean(token && token !== rejectedToken);
+    const signedIn = Boolean(token && token !== rejectedToken);
+    const canSubmit = signedIn && Boolean(account?.username);
 
     const [isSubmitting, setIsSubmitting] =
         useState(false);
@@ -570,8 +571,17 @@ async function handleReject(
                             <>
                                 {connectionError ? (
                                     <p className="modal-error" role="alert">{connectionError}</p>
-                                ) : session === undefined ? (
+                                ) : session === undefined || (signedIn && !account && !profileError) ? (
                                     <p role="status">Checking your sign-in…</p>
+                                ) : signedIn ? (
+                                    <>
+                                        {profileError
+                                            ? <p className="modal-error" role="alert">{profileError}</p>
+                                            : <p>Choose an account username before submitting an animation.</p>}
+                                        <div className="modal-account-links">
+                                            <Link to="/account" target="_blank" rel="noopener">Open account</Link>
+                                        </div>
+                                    </>
                                 ) : (
                                     <>
                                         <p>Sign in or create an account to submit an animation for review.</p>

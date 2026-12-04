@@ -6,15 +6,16 @@ export default function AccountProvider({ children }) {
     const [connection, setConnection] = useState(null);
     const [session, setSession] = useState(undefined);
     const [profile, setProfile] = useState(null);
+    const [profileRevision, setProfileRevision] = useState(0);
     const token = session?.access_token;
 
     useEffect(() => {
         let cancelled = false;
         let subscription;
 
-        getAuthClient().then(({ client, google }) => {
+        getAuthClient().then(({ client, google, turnstileSiteKey }) => {
             if (cancelled) return;
-            setConnection({ client, google });
+            setConnection({ client, google, turnstileSiteKey });
             subscription = client.auth.onAuthStateChange((_event, nextSession) => {
                 if (!cancelled) setSession(nextSession);
             }).data.subscription;
@@ -30,16 +31,33 @@ export default function AccountProvider({ children }) {
 
     useEffect(() => {
         if (!token) return;
-        const controller = new AbortController();
-        accountRequest("/auth/session", { token, signal: controller.signal })
-            .then(({ account }) => {
-                if (!controller.signal.aborted) setProfile({ token, account });
-            })
-            .catch(error => {
-                if (!controller.signal.aborted) setProfile({ token, error: error.message });
-            });
-        return () => controller.abort();
-    }, [token]);
+        let pending;
+
+        function loadProfile() {
+            pending?.abort();
+            const controller = new AbortController();
+            pending = controller;
+            accountRequest("/auth/session", { token, signal: controller.signal })
+                .then(({ account }) => {
+                    if (!controller.signal.aborted) setProfile({ token, account });
+                })
+                .catch(error => {
+                    if (!controller.signal.aborted) setProfile({ token, error: error.message });
+                });
+        }
+
+        loadProfile();
+        window.addEventListener("focus", loadProfile);
+        return () => {
+            window.removeEventListener("focus", loadProfile);
+            pending?.abort();
+        };
+    }, [token, profileRevision]);
+
+    async function chooseUsername(username) {
+        await accountRequest("/auth/username", { method: "POST", token, data: { username } });
+        setProfileRevision(value => value + 1);
+    }
 
     const currentProfile = token && profile?.token === token ? profile : null;
 
@@ -47,6 +65,8 @@ export default function AccountProvider({ children }) {
         <AccountContext.Provider value={{
             client: connection?.client,
             google: connection?.google,
+            turnstileSiteKey: connection?.turnstileSiteKey,
+            chooseUsername,
             connectionError: connection?.error,
             session,
             account: currentProfile?.account,

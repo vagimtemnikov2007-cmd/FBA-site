@@ -30,6 +30,7 @@ export function getAuthClient() {
                 auth: { flowType: "pkce", detectSessionInUrl: false },
             }),
             google: config.google,
+            turnstileSiteKey: config.turnstileSiteKey,
         }))
         .catch(error => {
             authClientRequest = undefined;
@@ -39,17 +40,35 @@ export function getAuthClient() {
     return authClientRequest;
 }
 
-export async function signIn(client, identifier, password) {
+export async function signIn(client, identifier, password, captchaToken) {
     const tokens = await accountRequest("/auth/login", {
         method: "POST",
-        data: { identifier, password },
+        data: { identifier, password, captchaToken: captchaToken ?? undefined },
     });
     const { error } = await client.auth.setSession(tokens);
     if (error) throw error;
 }
 
-export function signUpWithUsername(username, password) {
-    return accountRequest("/auth/register", { method: "POST", data: { username, password } });
+export async function signUp(client, { username, email, password, captchaToken }) {
+    const { data, error } = await client.auth.signUp({
+        email,
+        password,
+        options: {
+            data: { fba_signup_username: username },
+            emailRedirectTo: authCallbackUrl(),
+            captchaToken,
+        },
+    });
+    if (!error) return data;
+
+    if (error.status >= 500) {
+        const result = await accountRequest("/auth/username-availability", {
+            method: "POST",
+            data: { username },
+        }).catch(() => null);
+        if (result?.available === false) throw new Error("This username is already taken.");
+    }
+    throw error;
 }
 
 export const authCallbackUrl = () => new URL(`${import.meta.env.BASE_URL}auth/callback`, window.location.origin).href;

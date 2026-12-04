@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Header from "../../components/Header/Header.jsx";
 import { useAccount } from "../../auth/account-context.js";
-import { authCallbackUrl, signIn, signUpWithUsername } from "../../service/accounts.js";
+import { authCallbackUrl, signIn, signUp } from "../../service/accounts.js";
 import { readNewPassword } from "../../auth/password.js";
+import AccountSubmissions from "./AccountSubmissions.jsx";
+import TurnstileChallenge from "./TurnstileChallenge.jsx";
 import "./Account.css";
 
 function readEmail(form) {
@@ -12,44 +14,61 @@ function readEmail(form) {
     return email;
 }
 
-function CredentialsForm({ mode, client, google, onLogin, createdUsername }) {
-    const [method, setMethod] = useState("email");
+function UsernameField() {
+    return (
+        <label>
+            Username
+            <input name="username" autoComplete="username" minLength={3} maxLength={24}
+                pattern="[A-Za-z0-9_]{3,24}" autoCapitalize="none" spellCheck={false} required />
+            <small>Use 3–24 letters, numbers or underscores.</small>
+        </label>
+    );
+}
+
+function CredentialsForm({ mode, client, google, turnstileSiteKey }) {
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState("");
     const [error, setError] = useState("");
+    const [captchaToken, setCaptchaToken] = useState(null);
+    const [captchaAttempt, setCaptchaAttempt] = useState(0);
     const register = mode === "register";
     const recovery = mode === "reset";
-    const username = register && method === "username";
+    const needsCaptcha = Boolean(turnstileSiteKey && !captchaToken);
 
     async function handleSubmit(event) {
         event.preventDefault();
+        if (busy || needsCaptcha) return;
         const form = new FormData(event.currentTarget);
+        const verifiedToken = captchaToken ?? undefined;
         setBusy(true);
         setError("");
         setStatus("");
         try {
             if (recovery) {
-                const { error } = await client.auth.resetPasswordForEmail(readEmail(form), { redirectTo: authCallbackUrl() });
-                if (error) throw error;
-                setStatus("If an account uses that email, you’ll receive a reset link.");
-            } else if (register && username) {
-                const result = await signUpWithUsername(form.get("username"), readNewPassword(form));
-                onLogin(result.username);
-            } else if (register) {
-                const { data, error } = await client.auth.signUp({
-                    email: readEmail(form),
-                    password: readNewPassword(form),
-                    options: { emailRedirectTo: authCallbackUrl() },
+                const { error } = await client.auth.resetPasswordForEmail(readEmail(form), {
+                    redirectTo: authCallbackUrl(), captchaToken: verifiedToken,
                 });
                 if (error) throw error;
+                setStatus("If an account uses that email, you’ll receive a reset link.");
+            } else if (register) {
+                const data = await signUp(client, {
+                    username: form.get("username").trim().toLowerCase(),
+                    email: readEmail(form),
+                    password: readNewPassword(form),
+                    captchaToken: verifiedToken,
+                });
                 if (!data.session) setStatus("Check your inbox for the confirmation link.");
             } else {
-                await signIn(client, form.get("identifier").trim(), form.get("password"));
+                await signIn(client, form.get("identifier").trim(), form.get("password"), verifiedToken);
             }
         } catch (error) {
             setError(error.message);
         } finally {
             setBusy(false);
+            if (turnstileSiteKey) {
+                setCaptchaToken(null);
+                setCaptchaAttempt(value => value + 1);
+            }
         }
     }
 
@@ -71,21 +90,8 @@ function CredentialsForm({ mode, client, google, onLogin, createdUsername }) {
     return (
         <>
             <form className="account-form" onSubmit={handleSubmit}>
-                {register && (
-                    <fieldset className="account-method">
-                        <legend>Sign up with</legend>
-                        <label><input type="radio" name="method" checked={!username} disabled={busy} onChange={() => setMethod("email")} /> Email</label>
-                        <label><input type="radio" name="method" checked={username} disabled={busy} onChange={() => setMethod("username")} /> Username</label>
-                    </fieldset>
-                )}
-                {username ? (
-                    <label key="username">
-                        Username
-                        <input name="username" autoComplete="username" minLength={3} maxLength={24}
-                            pattern="[A-Za-z0-9_]{3,24}" autoCapitalize="none" spellCheck={false} required />
-                        <small>Use 3–24 letters, numbers or underscores. A username-only account has no email recovery.</small>
-                    </label>
-                ) : register || recovery ? (
+                {register && <UsernameField />}
+                {register || recovery ? (
                     <label key="email">
                         Email
                         <input name="email" type="email" autoComplete={register ? "email" : "username"} maxLength={254} required />
@@ -93,7 +99,7 @@ function CredentialsForm({ mode, client, google, onLogin, createdUsername }) {
                 ) : (
                     <label key="identifier">
                         Email or username
-                        <input name="identifier" autoComplete="username" maxLength={254} defaultValue={createdUsername}
+                        <input name="identifier" autoComplete="username" maxLength={254}
                             autoCapitalize="none" spellCheck={false} required />
                     </label>
                 )}
@@ -105,7 +111,10 @@ function CredentialsForm({ mode, client, google, onLogin, createdUsername }) {
                         {register && <small>At least 8 characters.</small>}
                     </label>
                 )}
-                <button disabled={busy}>{recovery ? "Send reset link" : register ? "Create account" : "Sign in"}</button>
+                {turnstileSiteKey && (
+                    <TurnstileChallenge key={captchaAttempt} siteKey={turnstileSiteKey} onToken={setCaptchaToken} />
+                )}
+                <button disabled={busy || needsCaptcha}>{recovery ? "Send reset link" : register ? "Create account" : "Sign in"}</button>
                 {status && <p role="status">{status}</p>}
                 {error && <p className="account-error" role="alert">{error}</p>}
             </form>
@@ -119,7 +128,35 @@ function CredentialsForm({ mode, client, google, onLogin, createdUsername }) {
     );
 }
 
-function AccountDetails({ account, profileError, client }) {
+function UsernameSetup({ chooseUsername }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+
+    async function handleSubmit(event) {
+        event.preventDefault();
+        if (busy) return;
+        const username = new FormData(event.currentTarget).get("username");
+        setBusy(true);
+        setError("");
+        try {
+            await chooseUsername(username);
+        } catch (error) {
+            setError(error.message);
+            setBusy(false);
+        }
+    }
+
+    return (
+        <form className="account-form" onSubmit={handleSubmit}>
+            <h2>Choose a username</h2>
+            <UsernameField />
+            <button disabled={busy}>{busy ? "Saving…" : "Save username"}</button>
+            {error && <p className="account-error" role="alert">{error}</p>}
+        </form>
+    );
+}
+
+function AccountDetails({ account, profileError, client, token, chooseUsername }) {
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -141,21 +178,22 @@ function AccountDetails({ account, profileError, client }) {
             <h1>Your account</h1>
             {account ? (
                 <dl className="account-details">
-                    <dt>{account.username ? "Username" : "Email"}</dt>
-                    <dd>{account.username || account.email}</dd>
+                    {account.username && <><dt>Username</dt><dd>{account.username}</dd></>}
+                    {account.email && <><dt>Email</dt><dd>{account.email}</dd></>}
                     {account.admin && <><dt>Role</dt><dd>Administrator</dd></>}
                 </dl>
             ) : profileError ? <p className="account-error" role="alert">{profileError}</p> : <p role="status">Loading account…</p>}
+            {account && !account.username && <UsernameSetup chooseUsername={chooseUsername} />}
             <button type="button" disabled={busy} onClick={handleSignOut}>Sign out</button>
             {error && <p className="account-error" role="alert">{error}</p>}
+            {account && <AccountSubmissions key={account.id} token={token} />}
         </>
     );
 }
 
 export default function AccountPage() {
-    const { client, google, session, account, connectionError, profileError } = useAccount();
-    const [params, setParams] = useSearchParams();
-    const [createdUsername, setCreatedUsername] = useState("");
+    const { client, google, turnstileSiteKey, session, account, connectionError, profileError, chooseUsername } = useAccount();
+    const [params] = useSearchParams();
     const mode = params.get("mode");
     const login = mode !== "register" && mode !== "reset";
 
@@ -172,7 +210,7 @@ export default function AccountPage() {
                 ) : session === undefined ? (
                     <p role="status">Loading account…</p>
                 ) : session ? (
-                    <AccountDetails account={account} profileError={profileError} client={client} />
+                    <AccountDetails account={account} profileError={profileError} client={client} token={session.access_token} chooseUsername={chooseUsername} />
                 ) : (
                     <>
                         <h1>{login ? "Sign in" : mode === "register" ? "Create an account" : "Reset your password"}</h1>
@@ -180,11 +218,7 @@ export default function AccountPage() {
                             {!login && <Link to="/account">Sign in</Link>}
                             {mode !== "register" && <Link to="/account?mode=register">Create an account</Link>}
                         </div>
-                        {login && createdUsername && <p role="status">Account <strong>{createdUsername}</strong> created. Sign in with your username.</p>}
-                        <CredentialsForm key={mode ?? "login"} mode={mode} client={client} google={google} createdUsername={createdUsername} onLogin={value => {
-                            setCreatedUsername(value);
-                            setParams({}, { replace: true });
-                        }} />
+                        <CredentialsForm key={mode ?? "login"} mode={mode} client={client} google={google} turnstileSiteKey={turnstileSiteKey} />
                     </>
                 )}
             </main>

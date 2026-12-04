@@ -65,13 +65,13 @@
     font-weight: 400;
 }
 
-.account-method {
-    display: flex;
-    gap: 16px;
-    flex-wrap: wrap;
-    border: 1px solid #bed5c5;
-    border-radius: 6px;
+.account-form h2 {
     margin: 0;
+    font-size: 1.15rem;
+}
+
+.account-captcha {
+    min-width: 0;
 }
 
 .account-card button {
@@ -109,6 +109,67 @@
 .account-details dd {
     margin: 4px 0 12px;
     overflow-wrap: anywhere;
+}
+
+.account-submissions {
+    display: grid;
+    gap: 12px;
+    border-top: 1px solid #bed5c5;
+    padding-top: 16px;
+}
+
+.account-submissions h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.account-submissions-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.account-submissions-heading button {
+    padding: 5px 10px;
+    font-size: .85rem;
+}
+
+.account-submissions-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.account-submissions-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    align-items: baseline;
+    padding: 10px;
+    border: 1px solid #bed5c5;
+    border-radius: 6px;
+}
+
+.account-submissions-list strong {
+    overflow-wrap: anywhere;
+}
+
+.account-submission-status,
+.account-submissions-list time {
+    color: #434e46;
+    font-size: .85rem;
+}
+
+.account-submissions-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
 }
 
 @media (max-width: 480px) {
